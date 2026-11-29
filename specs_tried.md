@@ -258,6 +258,7 @@ failed and discarded runs.
 | 21 | 2026-11-24/25 | Prof. Bowen | 474 matched real calls, on his own computer (nothing sent off it) | — | v3.0 scoring: all 20 questions in one prompt (`prompts/transcript_llm_scores_v3.0_all.txt`, SHA-256 `c9247910…`), Gemma 4 26B-A4B, gpt-oss-20b, Qwen3.5-27B; llama.cpp, EDSL 1.0.9 local only, temperature 0, reasoning cap 12,288 tokens. Scoring only, no model fit | 474 per model (Gemma, Qwen 474 parsed; gpt-oss 473, SHW missing); 395 after the cutoff | No | `outputs/llm_scores_real/*v3.0*`; `docs/LOCAL_LLM_V3_RUN.md`; issue #31 |
 | 22 | 2026-11-25 | Abby | Amendment 3 base sample (336 primary events) + run 21 scores (after cutoff) | CAR[0,1] | **Exploratory (Amendment 6):** v3.0 screen, three models + consensus, baseline Run 1 + Run 2. `code/explore_llm_questions.py`, `code/summarize_llm_screen.py` | 225–336 | Yes (already seen in runs 12–20) | `outputs/exploratory_llm_questions/v3.0_three_models/` (`SUMMARY.md`) |
 | 23 | 2026-11-25 | Abby | as run 22, Run 1–3 common sample | CAR[0,1] | **Exploratory robustness:** same screen with the five v2.0 Gemma 4 variables added to the baseline (`--baseline run3`) | 304 | Yes (already seen) | `outputs/exploratory_llm_questions/v3.0_run3_baseline/` |
+| 24 | 2026-11-28 | Cammy | 12 of the 23 calls in `call_check_sample.csv` (run 22), read locally; chosen mostly where the models disagree | — | **Exploratory human spot check:** her read against each model on Q20, `analyst_pushback` and `guidance_framing`. Matches out of 12: Gemma 4 10, gpt-oss 6, Qwen3.5 6. Not an accuracy rate | 12 | No | `docs/WRITEUP_V3_QUESTIONS.md` X.4 (aggregate counts only; no transcript text) |
 
 **Runs 3 and 6–8: rubric checks on invented calls.** Each cell is the number
 of labels agreeing with the reference, summed over the five variables plus
@@ -415,6 +416,11 @@ was added alone to Run 1 + Run 2:
   - The holdout covers 2 weeks and has already been seen.
   - "2 of 3 models" rests on Gemma and Qwen, the two most similar models.
   - Each model scored each call once.
+  - In Cammy's spot check (run 24, 12 calls chosen mostly where the models
+    disagree), Gemma matched her read on 10, gpt-oss on 6 and Qwen on 6.
+    - Qwen matched on only 3 of 5 Q20 calls and 2 of 5 pushback calls. Both
+      of its Q20 misses were −1 where she read +1.
+    - gpt-oss scored `guidance_framing` too low on both calls she read.
 
 ### Amendments
 

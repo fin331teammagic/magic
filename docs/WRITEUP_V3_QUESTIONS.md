@@ -281,13 +281,35 @@ passes. Under this baseline neither question meets the 2-of-3 rule.
 `analyst_pushback` correlates at most 0.08 in absolute value with any
 earlier variable.
 
+**Human spot check (run 24).** Cammy read 12 of the 23 calls in
+`call_check_sample.csv` on her own computer. She chose them on purpose:
+every disagreement type for Q20 and `analyst_pushback`, 2 calls for
+`guidance_framing`, and 1 call each for Q20 and pushback where all three
+models agreed. She agreed with all three models on both of those.
+
+| Model | All 12 | Q20 (5) | `analyst_pushback` (5) | `guidance_framing` (2) |
+|---|---|---|---|---|
+| Gemma 4 | 10 | 4 | 4 | 2 |
+| gpt-oss | 6 | 3 | 3 | 0 |
+| Qwen3.5 | 6 | 3 | 2 | 1 |
+
+- **Directional misses:** gpt-oss scored `guidance_framing` too low on both
+  calls she read. Qwen scored Q20 −1 on both of its Q20 misses, where she
+  read +1.
+- **What it does and doesn't show:** the calls were chosen mostly because
+  the models disagreed on them, so these counts are not accuracy rates.
+- **What it means for the leads:** both leads rest on Gemma 4 and Qwen3.5,
+  and Qwen matched the human read on only 3 of 5 Q20 calls and 2 of 5
+  pushback calls. Gemma 4 matched most often.
+
 **Reading.** Two leads are worth testing on a later quarter.
 `analyst_pushback` looks like a new signal: it overlaps with nothing we
 already measured. Its agreement is weak, though. The kappa is 0.52 between
 Gemma 4 and Qwen3.5, but about 0.1 between gpt-oss and either of them, and
 gpt-oss shows no effect. Q20 is the draft's planned exception, an overall
 judgment rather than a new specific signal, and it partly re-measures
-`guidance_revision`. Both leads rest on the two most similar models. Both
+`guidance_revision`. Both leads rest on the two most similar models, and
+in the human spot check Qwen3.5 matched less often than Gemma 4. Both
 come from a 2-week holdout that we had already seen, and each model scored
 each call once. Neither meets the lead rule once the v2.0 variables are in
 the baseline. None of this changes the pre-specified answer (runs 12–19:
