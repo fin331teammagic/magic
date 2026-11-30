@@ -278,7 +278,7 @@ baseline. Both leads keep their sign and still improve the holdout:
 
 Gemma 4's q rises to 0.17 for both questions, though, so only Qwen3.5
 passes. Under this baseline neither question meets the 2-of-3 rule.
-`analyst_pushback` correlates at most 0.08 in absolute value with any
+`analyst_pushback` correlates at most 0.12 in absolute value with any
 earlier variable.
 
 **Human spot check (run 24).** Cammy read 12 of the 23 calls in
