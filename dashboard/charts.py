@@ -358,7 +358,8 @@ def group_mean_chart(df: pd.DataFrame, group: str, y: str, y_title: str) -> alt.
         tooltip=[alt.Tooltip("{}:N".format(group), title="Group"),
                  alt.Tooltip("mean({}):Q".format(y), title="Average", format=".2f"),
                  alt.Tooltip("count():Q", title="Events")])
-    err = base.mark_errorbar(extent="ci", color=LABEL).encode(y="{}:Q".format(y))
+    err = base.mark_errorbar(extent="ci", color=LABEL).encode(
+        y=alt.Y("{}:Q".format(y), title="Average " + y_title))  # same title, or Altair joins both
     return (_zero_rule("y") + bars + err).properties(height=300)
 
 

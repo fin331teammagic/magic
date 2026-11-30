@@ -21,6 +21,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import charts  # noqa: E402
 import exploratory  # noqa: E402
+import presentation  # noqa: E402
 from data_registry import (  # noqa: E402
     DATASETS,
     PILOT,
@@ -242,11 +243,14 @@ SAMPLE_LABELS = {
 }
 
 tabs = st.tabs(
-    ["Overview", "Results (checkpoint)", "New questions (exploratory)", "Data coverage",
+    ["Presentation", "Overview", "Results (checkpoint)", "New questions (exploratory)", "Data coverage",
      "Data quality & gaps", "Event explorer", "Language findings", "Methods & limitations"]
 )
-results_tab, explore_tab = tabs[1], tabs[2]
-tabs = [tabs[0]] + list(tabs[3:])  # the original sections keep their indices below
+presentation_tab, results_tab, explore_tab = tabs[0], tabs[2], tabs[3]
+tabs = [tabs[1]] + list(tabs[4:])  # the original sections keep their indices below
+
+with presentation_tab:
+    presentation.render()
 
 # --------------------------------------------------------------------------
 # 1. Overview
