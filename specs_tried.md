@@ -407,8 +407,22 @@ was added alone to Run 1 + Run 2:
     - `analyst_pushback`: −1.7 to −2.8 pp; placebo 0.000.
   - Gemma's q is 0.17 for both, so only Qwen passes, and neither is a lead
     under this baseline.
-  - `analyst_pushback` correlates at most 0.08 in absolute value with any
-    earlier variable. Q20 overlaps with `guidance_revision`.
+  - `analyst_pushback` correlates at most 0.12 in absolute value with any
+    earlier variable: 0.120 in run 22 (Qwen, with v2.0
+    `one_off_attribution`) and 0.125 in run 23. Q20 overlaps with
+    `guidance_revision`.
+    - *Corrected 2026-11-30.* This note first said 0.08, because only four
+      of the reference columns were checked. Gus found the error by
+      reproducing the screen. The conclusion is unchanged.
+- **Headline (Gus, 2026-11-30):** `qa_vs_prepared` and
+  `balance_sheet_concern` are left out of the headline.
+  - Both are 91–98% one answer in all three models, so any result rests on
+    a few calls.
+  - `qa_vs_prepared`'s p < 0.05 (gpt-oss 0.047, consensus 0.026) fails the
+    placebo check (0.33 and 0.54), with almost no holdout gain.
+  - Neither is a lead, so the two leads are unaffected.
+  - Gus also reran the v3.0 screen from the raw scores. The committed CSVs
+    reproduce exactly.
 - **Reading:** two leads to test on a later quarter. Q20 is the draft's
   planned exception: an overall judgment, not a new specific signal. The
   pre-specified answer (runs 12–19: not supported) is unchanged.
