@@ -198,7 +198,7 @@ def render():
             st.markdown(f"**{title}**")
             st.markdown("\n".join(f"- {label}" for _, label in variables))
     st.caption("The LLM ran on Professor Bowen's computer, so the licensed Capital IQ transcripts never left it. "
-               "Every rule was written down in `specs_tried.md` before the results.")
+               "The main test's rules were written down in `specs_tried.md` before any results.")
 
     # 2 ------------------------------------------------------------------
     kicker(2, "Regression table")
