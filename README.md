@@ -310,7 +310,7 @@ samples; the synthetic fixtures are only an optional layout preview.
   scores; do not send this file to a model.
 - `inputs/synthetic_transcript_validation_claude_scores.csv` — Claude scores
   from the frozen-prompt validation run; not study data.
-- `dashboard/pead_app.py` — the live dashboard: real cohort, Run 1, and Runs 1–3.
+- `dashboard/pead_app.py` — the live app. It opens on the presentation (`dashboard/presentation.py`); the full project dashboard (`dashboard/project_dashboard.py`) is the second page.
 - `dashboard/data_contract.py` — shared event schema, coverage summary, and
   dashboard quality checks.
 - `audits/01_self_audit.md` — current pilot limitations and validation needs.
@@ -336,6 +336,9 @@ python code/run_nested_models.py \
   --llm-scores outputs/llm_scores_real/q2_2026_llm_scores_v2.0_gemma4_after_cutoff395.csv \
   --llm-scores-all outputs/llm_scores_real/q2_2026_llm_scores_v2.0_gemma4_all474.csv
                                                # Runs 1-3 + robustness (runs 12-15)
+python code/penalized_models.py \
+  --llm-scores outputs/llm_scores_real/q2_2026_llm_scores_v2.0_gemma4_after_cutoff395.csv
+                                               # Runs 1-3 with OLS, ridge, lasso (run 25)
 python code/describe_run3_features.py \
   --llm-scores outputs/llm_scores_real/q2_2026_llm_scores_v2.0_gemma4_after_cutoff395.csv
 python code/car_255_robustness.py --mode full   # Amendment 4 outcome (re-pulls Yahoo prices)

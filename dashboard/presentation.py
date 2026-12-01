@@ -1,35 +1,138 @@
-"""Presentation tab: the project's story in order, for a 9-10 minute talk.
+"""Presentation page: the project's story for a 9-10 minute talk.
 
 Presentation only. Every number is read from committed files in
-``outputs/`` (or, for Cammy's spot check, quoted from ``specs_tried.md``
-run 24). The two bar charts are raw averages of CAR[0,1] by score, which
-Altair computes; no model is estimated here.
+``outputs/`` (Cammy's spot check is quoted from ``specs_tried.md`` run 24).
+The two bar charts are raw averages of CAR[0,1] by score, which Altair
+computes; no model is estimated here.
 """
 
 from __future__ import annotations
 
+import html
 from pathlib import Path
 
 import pandas as pd
 import streamlit as st
 
 import charts
-import exploratory
 
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "outputs"
-SCREEN = "v3.0_three_models"
 RUN1 = ["eps_surprise_pct", "log_market_cap", "price_to_book", "return_52w_pct", "beta_252d"]
 RUN2 = ["transcript_sentiment", "management_prepared_sentiment", "analyst_question_sentiment",
         "uncertainty_word_proportion", "congratulations_mentioned"]
 LEAD_MODELS = {"gemma4": "Gemma 4", "qwen35_27b": "Qwen3.5"}
-PUSHBACK = {0: "0 · none", 1: "1 · one analyst", 2: "2 · two or more"}
-REACTION = {-1: "−1 · worse", 0: "0 · as expected", 1: "+1 · better"}
+PUSHBACK = {0: "None", 1: "One analyst", 2: "Two or more"}
+REACTION = {-1: "Worse", 0: "As expected", 1: "Better"}
+
+BLOCKS = [
+    ("Fundamentals", [
+        ("eps_surprise_pct", "EPS surprise"), ("log_market_cap", "Log market cap"),
+        ("price_to_book", "Price-to-book"), ("price_change_52w_pct", "52-week return"), ("beta", "Beta")]),
+    ("Dictionary text (Loughran–McDonald)", [
+        ("transcript_sentiment", "Sentiment, whole call"),
+        ("management_prepared_sentiment", "Sentiment, prepared remarks"),
+        ("analyst_question_sentiment", "Sentiment, analyst questions"),
+        ("uncertainty_word_proportion", "Uncertainty words"),
+        ("congratulations_mentioned", "Analyst says “congratulations”")]),
+    ("LLM variables (Gemma 4)", [
+        ("guidance_specificity", "Guidance specificity"), ("guidance_revision", "Guidance revision (cut → raise)"),
+        ("qa_evasiveness", "Q&A evasiveness"), ("one_off_attribution", "Blames one-off items"),
+        ("analyst_concern_focus", "Analyst concern focus")]),
+]
+ESTIMATORS = {"ols": "OLS", "ridge": "Ridge", "lasso": "Lasso"}
+
+CSS = """
+<style>
+.block-container {max-width: 1100px; padding-top: 2.2rem;}
+.pres-kicker {text-transform: uppercase; letter-spacing: .08em; font-size: .8rem; font-weight: 700;
+  opacity: .6; margin: 2.6rem 0 .1rem 0;}
+.pres-lede {font-size: 1.15rem; line-height: 1.55; max-width: 60rem;}
+table.reg {border-collapse: collapse; margin: .4rem auto 0 auto; font-size: .95rem; min-width: 560px;}
+table.reg td, table.reg th {padding: .18rem .9rem; border: none !important; text-align: center;}
+table.reg tr {border: none !important; background: transparent !important;}
+table.reg td:first-child, table.reg th:first-child {text-align: left;}
+table.reg thead th {border-top: 2px solid currentColor !important; border-bottom: 1px solid currentColor !important; font-weight: 700;}
+table.reg tr.block td {font-weight: 700; padding-top: .7rem; font-size: .85rem; text-transform: uppercase;
+  letter-spacing: .04em; opacity: .7;}
+table.reg tr.se td {font-size: .8rem; opacity: .6; padding-top: 0;}
+table.reg tr.first-stat td {border-top: 1px solid currentColor !important; padding-top: .45rem;}
+table.reg tr.last td {border-bottom: 2px solid currentColor !important; padding-bottom: .4rem;}
+table.reg td.sig {font-weight: 700;}
+.reg-wrap {overflow-x: auto;}
+.reg-note {font-size: .8rem; opacity: .65; text-align: center; margin-top: .4rem;}
+</style>
+"""
+
+
+def stars(p: float) -> str:
+    return "***" if p < 0.01 else "**" if p < 0.05 else "*" if p < 0.10 else ""
+
+
+@st.cache_data
+def load_runs():
+    try:
+        coefs = pd.read_csv(OUT / "model_coefficients.csv")
+        runs = pd.read_csv(OUT / "model_runs.csv")
+    except Exception:
+        return None, None
+    coefs, runs = coefs[coefs["sample"] == "primary"], runs[runs["sample"] == "primary"].sort_values("run")
+    return (coefs, runs) if len(runs) == 3 else (None, None)
+
+
+@st.cache_data
+def load_penalized():
+    try:
+        return pd.read_csv(OUT / "penalized_runs.csv")
+    except Exception:
+        return None
+
+
+def regression_html(coefs: pd.DataFrame, runs: pd.DataFrame) -> str:
+    """Three-column OLS table: coefficient per 1 SD, clustered SE below, stars by p."""
+    cells = coefs.set_index(["variable", "run"])
+    rows = ["<thead><tr><th></th><th>(1) Fundamentals</th><th>(2) + Dictionary</th><th>(3) + LLM</th></tr></thead>",
+            "<tbody>"]
+    for block, variables in BLOCKS:
+        rows.append(f'<tr class="block"><td colspan="4">{html.escape(block)}</td></tr>')
+        for variable, label in variables:
+            top, bottom = [f"<td>{html.escape(label)}</td>"], ["<td></td>"]
+            for run in (1, 2, 3):
+                if (variable, run) not in cells.index:
+                    top.append("<td></td>")
+                    bottom.append("<td></td>")
+                    continue
+                c = cells.loc[(variable, run)]
+                sd = c["coef_per_sd"] / c["coef"] if c["coef"] else 0.0
+                mark = stars(c["p_value"])
+                top.append(f'<td class="{"sig" if mark else ""}">{c["coef_per_sd"]:+.2f}{mark}</td>'.replace("-", "−"))
+                bottom.append(f"<td>({c['std_error'] * abs(sd):.2f})</td>")
+            rows += ["<tr>" + "".join(top) + "</tr>", '<tr class="se">' + "".join(bottom) + "</tr>"]
+    r = {int(row["run"]): row for _, row in runs.iterrows()}
+    stats = [
+        ("Events", [f"{int(r[i]['in_sample_n'])}" for i in (1, 2, 3)]),
+        ("R²", [f"{r[i]['in_sample_r2']:.3f}" for i in (1, 2, 3)]),
+        ("Adjusted R²", [f"{r[i]['in_sample_adj_r2']:.3f}" for i in (1, 2, 3)]),
+        ("Wald p, added block = 0", ["—"] + [f"{r[i]['block_wald_p']:.4f}" for i in (2, 3)]),
+        ("Holdout R² (113 later calls)", [f"{r[i]['out_of_sample_r2']:.3f}".replace("-", "−") for i in (1, 2, 3)]),
+    ]
+    for k, (label, values) in enumerate(stats):
+        cls = "first-stat" if k == 0 else "last" if k == len(stats) - 1 else ""
+        rows.append(f'<tr class="{cls}"><td>{label}</td>' + "".join(f"<td>{v}</td>" for v in values) + "</tr>")
+    rows.append("</tbody>")
+    return '<div class="reg-wrap"><table class="reg">' + "".join(rows) + "</table></div>"
+
+
+def significant_in_full_model(coefs: pd.DataFrame, level: float) -> list[str]:
+    names = {v: label for _, variables in BLOCKS for v, label in variables}
+    full = coefs[(coefs["run"] == 3) & (coefs["p_value"] < level)].sort_values("p_value")
+    return [f"{names.get(v, v)} ({'+' if b > 0 else '−'}, p = {p:.3f})"
+            for v, b, p in zip(full["variable"], full["coef"], full["p_value"])]
 
 
 @st.cache_data
 def base_sample() -> pd.DataFrame | None:
-    """The 336-event base sample of runs 20-22, rebuilt with pandas (no estimation)."""
+    """The 336-event base sample of the exploratory screen (runs 20-22), rebuilt with pandas."""
     try:
         cohort = pd.read_csv(OUT / "q2_2026_cohort.csv")
         text = pd.read_csv(OUT / "q2_2026_dictionary_features.csv")[["event_id", "after_training_cutoff", *RUN2]]
@@ -64,113 +167,128 @@ def lead_frame(model: str) -> pd.DataFrame | None:
     return frame
 
 
-def section(number: int, title: str, minutes: str):
-    st.markdown(f"### {number}. {title}")
-    st.caption(f"About {minutes}")
+def kicker(number: int, text: str):
+    st.markdown(f'<div class="pres-kicker">{number} · {html.escape(text)}</div>', unsafe_allow_html=True)
 
 
 def render():
-    st.markdown("## Does an LLM's reading of an earnings call predict the stock's reaction?")
-    st.markdown(
-        "**Team Magic · FIN331, fall 2026.** Q2 2026 S&P 500 earnings calls. Outcome: **CAR[0,1]**, the "
-        "abnormal return on the call day and the next trading day (Fama–French 5 factors).")
+    st.markdown(CSS, unsafe_allow_html=True)
+    coefs, runs = load_runs()
+    penalized = load_penalized()
+
+    st.title("Can an AI's reading of an earnings call predict the stock's reaction?")
+    st.markdown('<div class="pres-lede">Team Magic: Michelle, Cammy, Gus and Abby · FIN331, fall 2026. '
+                "S&amp;P 500 earnings calls from calendar Q2 2026. Outcome: <b>CAR[0,1]</b>, the stock's "
+                "abnormal return (Fama–French 5 factors) on the call day and the next trading day.</div>",
+                unsafe_allow_html=True)
 
     # 1 ------------------------------------------------------------------
-    section(1, "The question and the design", "2 minutes")
-    c = st.columns(3)
-    c[0].metric("Cohort events", "499", border=True, help="S&P 500 roster of June 30, 2026; calendar Q2 2026 quarters.")
-    c[1].metric("Calls after the models' training cutoff", "395", border=True,
-                help="Of 474 matched Capital IQ transcripts. Earlier calls could be in a model's training data.")
-    c[2].metric("Events in the models", "304–336", border=True,
-                help="After timing, day-0 and complete-data filters. Missing values are dropped, never filled.")
-    st.markdown(
-        "Three nested regressions on the same events, as Professor Bowen suggested:\n"
-        "1. **Fundamentals:** EPS surprise, size, price-to-book, 52-week return, beta.\n"
-        "2. **+ Dictionary text:** Loughran–McDonald sentiment (whole call, prepared remarks, analyst "
-        "questions), uncertainty words, analyst \"congratulations\".\n"
-        "3. **+ LLM variables:** five questions a dictionary can't answer (guidance specificity and revision, "
-        "Q&A evasiveness, one-off attribution, analyst concern focus).\n\n"
-        "The test is **out of sample**: fit on the earliest 60% of calls, predict the latest 40%. Every rule "
-        "was written down in `specs_tried.md` before the results. The transcripts were scored by local "
-        "models on Professor Bowen's computer, so the licensed text never left it.")
+    kicker(1, "Design")
+    st.subheader("Three nested models on the same 304 events")
+    c = st.columns(4)
+    c[0].metric("S&P 500 earnings events", "499", border=True)
+    c[1].metric("Calls after the AI's training cutoff", "395", border=True,
+                help="Earlier calls could be in the model's training data, so they are left out.")
+    c[2].metric("Events with complete data", "304", border=True, help="Missing values are dropped, never filled.")
+    c[3].metric("Train → predict", "191 → 113", border=True,
+                help="Earliest 60% of calls (day 0 through July 30) to fit; the later 40% to test.")
+    b = st.columns(3)
+    for column, (title, variables) in zip(b, BLOCKS):
+        with column.container(border=True):
+            st.markdown(f"**{title}**")
+            st.markdown("\n".join(f"- {label}" for _, label in variables))
+    st.caption("The LLM ran on Professor Bowen's computer, so the licensed Capital IQ transcripts never left it. "
+               "Every rule was written down in `specs_tried.md` before the results.")
 
     # 2 ------------------------------------------------------------------
-    section(2, "The pre-specified answer: not supported", "2 minutes")
-    try:
-        runs = pd.read_csv(OUT / "model_runs.csv")
-        runs = runs[runs["sample"] == "primary"].sort_values("run")
-    except Exception:
-        runs = None
-    if runs is not None and len(runs) == 3:
-        r1, r2, r3 = (runs.iloc[i] for i in range(3))
-        c = st.columns(2)
-        c[0].metric("In-sample R², Run 1 → 2 → 3", "{:.3f} → {:.3f} → {:.3f}".format(
-            r1["in_sample_r2"], r2["in_sample_r2"], r3["in_sample_r2"]), border=True,
-            help="Each language block is jointly significant in-sample (clustered Wald p = {:.4f} and {:.4f}).".format(
-                r2["block_wald_p"], r3["block_wald_p"]))
-        c[1].metric("Holdout R², Run 1 → 2 → 3", "{:.3f} → {:.3f} → {:.3f}".format(
-            r1["out_of_sample_r2"], r2["out_of_sample_r2"], r3["out_of_sample_r2"]), border=True,
-            help="Shuffled scores do at least as well in {:.0%} and {:.0%} of placebo draws.".format(
-                r2["placebo_share_at_least_actual"], r3["placebo_share_at_least_actual"]))
-        st.altair_chart(charts.run_metrics_chart(runs), width="stretch")
-        st.markdown(
-            "Language variables **fit the past better but predict new calls worse**. Adding the dictionary block "
-            "and then the LLM block lowers holdout R² each time, and shuffled scores do as well in "
-            "{:.0%} and {:.0%} of placebo draws. The pre-registered answer is **not supported**.".format(
-                r2["placebo_share_at_least_actual"], r3["placebo_share_at_least_actual"]))
+    kicker(2, "Regression table")
+    st.subheader("In sample, both text blocks are jointly significant")
+    if coefs is None:
+        st.info("Run results not found.")
     else:
-        st.info("Run results file not found.")
+        st.markdown(regression_html(coefs, runs), unsafe_allow_html=True)
+        st.markdown('<div class="reg-note">OLS with an intercept. Coefficients are the change in CAR[0,1], in '
+                    "percentage points, for a one-SD increase. Standard errors clustered by announcement day "
+                    "(day 0) in parentheses. * p &lt; 0.10, ** p &lt; 0.05, *** p &lt; 0.01.</div>",
+                    unsafe_allow_html=True)
+        five, ten = significant_in_full_model(coefs, 0.05), significant_in_full_model(coefs, 0.10)
+        st.markdown("**Significant in the full model (3):** at 5%, " + "; ".join(five) + ". Also at 10%: "
+                    + "; ".join(x for x in ten if x not in five) + ".")
 
     # 3 ------------------------------------------------------------------
-    section(3, "Exploring: 20 new questions, 3 models", "3 minutes")
+    kicker(3, "Out of sample")
+    st.subheader("Out of sample, OLS gets worse; ridge finds a faint signal")
+    if penalized is not None and runs is not None:
+        table = (penalized.pivot(index="run", columns="estimator", values="out_of_sample_r2")
+                 [list(ESTIMATORS)].rename(columns=ESTIMATORS))
+        table.index = ["(1) Fundamentals", "(2) + Dictionary", "(3) + LLM"]
+        left, right = st.columns([1, 1], gap="large")
+        with left:
+            st.markdown("**Holdout R² on the 113 later calls, by estimator**")
+            st.dataframe(table.style.format("{:.3f}"), width="stretch")
+            st.caption("Penalties chosen by time-ordered cross-validation inside the training set. Ridge is our "
+                       "pre-registered robustness check; lasso and the ridge placebo are exploratory "
+                       "(`specs_tried.md` Amendment 7).")
+        p = penalized.set_index(["estimator", "run"])
+        r = {int(row["run"]): row for _, row in runs.iterrows()}
+        with right:
+            st.markdown(
+                f"- **OLS (the pre-registered test):** each text block makes predictions *worse*, "
+                f"{r[1]['out_of_sample_r2']:.3f} → {r[2]['out_of_sample_r2']:.3f} → "
+                f"{r[3]['out_of_sample_r2']:.3f}. Shuffled scores do as well in "
+                f"{r[2]['placebo_share_at_least_actual']:.0%} and {r[3]['placebo_share_at_least_actual']:.0%} "
+                "of placebo draws.\n"
+                f"- **Ridge** shrinks the coefficients, and then the text helps: "
+                f"{p.loc[('ridge', 1), 'out_of_sample_r2']:.3f} → {p.loc[('ridge', 2), 'out_of_sample_r2']:.3f} → "
+                f"{p.loc[('ridge', 3), 'out_of_sample_r2']:.3f}. Shuffled LLM scores reach that in only "
+                f"{p.loc[('ridge', 3), 'placebo_share_at_least_actual']:.1%} of draws. But it only ties "
+                f"fundamentals-only OLS ({r[1]['out_of_sample_r2']:.3f}).\n"
+                "- **Lasso** keeps **no variable at all** in any model, so it just predicts the average.")
+            st.error("**Pre-registered answer: not supported.** The OLS test fails. Ridge hints at a small "
+                     "signal, but on a 2-week holdout and with a check we added after seeing results, that is "
+                     "a lead, not a finding.", icon="✖️")
+    else:
+        st.info("Estimator comparison not found.")
+
+    # 4 ------------------------------------------------------------------
+    kicker(4, "Exploring")
+    st.subheader("20 new questions, 3 AI models: two leads")
     st.markdown(
-        "Professor Bowen scored 20 more questions with **Gemma 4, gpt-oss-20b and Qwen3.5-27B**. These are "
-        "**exploratory**: written after seeing the results. So we fixed the rule for a *lead* before any "
-        "score arrived: the question must improve holdout predictions, survive the multiple-testing "
-        "adjustment, and do both with the same sign in **at least 2 of the 3 models**.")
-    leads = None
-    try:
-        leads = exploratory.proposed_leads(exploratory.load_screen(SCREEN)["one_at_a_time"])
-    except Exception:
-        pass
-    if leads is not None:
-        n_lead = leads.loc[leads["proposed_lead"], "variable"].nunique()
-        st.markdown(f"**{n_lead} of 20 questions are leads.** Both pass for Gemma 4 and Qwen3.5, not gpt-oss.")
+        "After the main test, Professor Bowen scored 20 more questions with Gemma 4, gpt-oss-20b and "
+        "Qwen3.5-27B. Because this came *after* seeing results, we set a strict rule first: a question is a "
+        "**lead** only if it improves holdout predictions, survives the multiple-testing adjustment, beats "
+        "shuffled scores, and does all of that with the same sign in **at least 2 of the 3 models**.")
     a, b = st.columns(2, gap="large")
     for column, model in zip((a, b), LEAD_MODELS):
         frame = lead_frame(model)
         with column:
-            st.markdown(f"**{LEAD_MODELS[model]}**")
+            st.markdown(f"**Analysts openly push back on management · {LEAD_MODELS[model]}**")
             if frame is None:
                 st.info("Score file not found.")
                 continue
-            st.markdown("Analysts openly push back on management")
             st.altair_chart(charts.group_mean_chart(frame, "pushback", "car_0_1_pct", "CAR[0,1] (%)"),
                             width="stretch")
-            st.markdown("Overall read: better or worse than investors expected? (Q20)")
-            st.altair_chart(charts.group_mean_chart(frame, "reaction", "car_0_1_pct", "CAR[0,1] (%)"),
-                            width="stretch")
-    st.caption("Raw averages of CAR[0,1] on the 336-event sample; bars show 95% intervals, and the end "
-               "categories have few calls (hover for counts). Controlled estimates: about −1.7 to −1.9 pp per "
-               "pushback step and +2.6 to +2.7 pp per Q20 step, with fundamentals and dictionary measures held "
-               "fixed (`specs_tried.md` run 22).")
+    st.markdown("**Lead 1, analyst pushback:** about −1.7 to −1.9 pp per step, with fundamentals and dictionary "
+                "measures held fixed. **Lead 2, the AI's overall read** (better or worse than investors "
+                "expected): about +2.6 to +2.7 pp per step. Both pass for Gemma 4 and Qwen3.5, not gpt-oss.")
+    st.caption("Bars: raw average CAR[0,1] by score on 336 events, with 95% intervals; few calls sit in the end "
+               "groups (hover for counts). Controlled estimates from `specs_tried.md` run 22.")
 
-    # 4 ------------------------------------------------------------------
-    section(4, "How much to believe it, and what we learned", "2 minutes")
-    st.markdown(
-        "- **Analyst pushback looks like a new signal.** It correlates at most 0.12 with anything we already "
-        "measured.\n"
-        "- **Q20 partly re-measures something we had.** It correlates 0.46 with our earlier guidance-revision "
-        "variable.\n"
-        "- **Robustness:** with our original five LLM variables added to the controls, both effects shrink "
-        "but keep their sign and still help the holdout. Formally, neither is a lead there.\n"
-        "- **Human spot check (Cammy, 12 calls chosen where models disagree):** Gemma matched her read on 10, "
-        "gpt-oss and Qwen on 6 each. Qwen, one of the two lead models, was the weaker match.\n"
-        "- **Limits:** a 2-week holdout we had already seen, the two most similar models carrying the result, "
-        "and one scoring run per call.")
-    st.success(
-        "**Takeaway.** Our pre-specified LLM variables did not predict the market's reaction out of sample. "
-        "Exploring further, an LLM's read of *analyst pushback*, and its overall *better-or-worse-than-expected* "
-        "judgment, are two leads worth testing on the next earnings season.", icon="✅")
-    st.caption("Details: *Results* and *New questions* tabs · `specs_tried.md` · "
-               "github.com/fin331teammagic/magic")
+    # 5 ------------------------------------------------------------------
+    kicker(5, "Conclusion")
+    st.subheader("What we learned")
+    left, right = st.columns(2, gap="large")
+    with left:
+        st.markdown(
+            "**How much to believe the leads**\n"
+            "- Pushback looks genuinely new: it correlates at most 0.12 with anything we already measured.\n"
+            "- The overall read partly repeats guidance revision (correlation 0.46).\n"
+            "- Cammy read 12 calls where the models disagreed: Gemma matched her on 10, Qwen on 6.\n"
+            "- The holdout is only 2 weeks, and we had already seen it.")
+    with right:
+        st.success("**Takeaway.** Our pre-registered test says the LLM variables do not predict the market's "
+                   "reaction to new calls. Penalized regression and the new questions point to small signals "
+                   "(ridge, *analyst pushback*, the AI's *overall read*) worth testing on the next earnings "
+                   "season.", icon="✅")
+    st.caption("Everything else (data, checks, every run) is on the **Full project dashboard** page above, and in "
+               "github.com/fin331teammagic/magic.")

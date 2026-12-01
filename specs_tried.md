@@ -259,6 +259,7 @@ failed and discarded runs.
 | 22 | 2026-11-25 | Abby | Amendment 3 base sample (336 primary events) + run 21 scores (after cutoff) | CAR[0,1] | **Exploratory (Amendment 6):** v3.0 screen, three models + consensus, baseline Run 1 + Run 2. `code/explore_llm_questions.py`, `code/summarize_llm_screen.py` | 225–336 | Yes (already seen in runs 12–20) | `outputs/exploratory_llm_questions/v3.0_three_models/` (`SUMMARY.md`) |
 | 23 | 2026-11-25 | Abby | as run 22, Run 1–3 common sample | CAR[0,1] | **Exploratory robustness:** same screen with the five v2.0 Gemma 4 variables added to the baseline (`--baseline run3`) | 304 | Yes (already seen) | `outputs/exploratory_llm_questions/v3.0_run3_baseline/` |
 | 24 | 2026-11-28 | Cammy | 12 of the 23 calls in `call_check_sample.csv` (run 22), read locally; chosen mostly where the models disagree | — | **Exploratory human spot check:** her read against each model on Q20, `analyst_pushback` and `guidance_framing`. Matches out of 12: Gemma 4 10, gpt-oss 6, Qwen3.5 6. Not an accuracy rate | 12 | No | `docs/WRITEUP_V3_QUESTIONS.md` X.4 (aggregate counts only; no transcript text) |
+| 25 | 2026-11-30 | Abby | as runs 12–15 (primary, 304; 191 / 113) | CAR[0,1] | Runs 1–3 with OLS, ridge (§6, pre-specified robustness) and lasso (**exploratory**), Amendment 7. `code/penalized_models.py` | 304; 191 / 113 | Yes (already seen in runs 12–24) | `outputs/penalized_runs.csv`, `penalized_coefficients.csv` |
 
 **Runs 3 and 6–8: rubric checks on invented calls.** Each cell is the number
 of labels agreeing with the reference, summed over the five variables plus
@@ -672,3 +673,52 @@ the pre-specified answer (runs 12–19: not supported).
     result.
   - **Code:** `dashboard/exploratory.py` applies the rule.
   - **Run 20:** with only one model, no question can be a lead.
+
+**Amendment 7 · 2026-11-30 · Abby · ridge and lasso estimators.** Written
+after the OLS results of runs 12–15 were known, and before any ridge or lasso
+fit. Prof. Bowen asked which estimators we tried for the three runs; until now
+it was OLS only.
+
+- **Ridge** is the pre-specified [TEAM] robustness check of §6. **Lasso** is
+  added here and is **exploratory**. Neither changes the primary answer.
+- **Sample and split:** the primary Run 1–3 common sample (304 events) and
+  its 60/40 chronological split, exactly as runs 12–15. Winsorizing uses
+  the training bounds. Predictors are standardized with training means and
+  SDs; the intercept is not penalized.
+- **Penalty:** chosen inside the training set only, by time-ordered
+  cross-validation. The training day-0 dates are cut into 5 consecutive
+  blocks; each of the last 4 blocks is predicted from all earlier blocks
+  (expanding window), and the penalty with the lowest mean validation MSE is
+  kept. Grids: ridge α in 10^−2…10^5, lasso α in 10^−3…10^1.5 (61 points
+  each, log-spaced). The model is then refit on the full training set.
+- **Holdout:** evaluated once per run and estimator, with the same
+  out-of-sample R² as runs 12–15 (benchmark: the training-mean forecast).
+  For lasso we also report which variables keep a non-zero coefficient.
+- **Code:** `code/penalized_models.py`. **Output:**
+  `outputs/penalized_runs.csv`, `outputs/penalized_coefficients.csv`.
+- **Placebo (added after the first ridge results were seen):** for ridge
+  Runs 2 and 3, the block each run adds is shuffled in training and holdout,
+  the penalty is re-chosen, and we report the share of 200 draws (seed 331)
+  whose holdout R² is at least the actual one. Added because ridge Run 3's
+  holdout R² was above Run 1's, and we wanted to know whether that is luck.
+
+**Run 25 results (Amendment 7).** Holdout R² on the 113 holdout events.
+
+| Run | OLS | Ridge (α) | Ridge placebo share ≥ actual | Lasso (variables kept) |
+|---|---|---|---|---|
+| 1: fundamentals | 0.034 | 0.000 (10^5, grid edge) | — | 0.000 (none) |
+| 2: + dictionary | 0.001 | 0.022 (464) | 0.000 | 0.000 (none) |
+| 3: + LLM | −0.047 | 0.037 (207) | 0.025 | 0.000 (none) |
+
+- **OLS** reproduces runs 12–15 exactly.
+- **Ridge:** cross-validation shrinks fundamentals-only Run 1 all the way to
+  the training mean. With the text blocks added, ridge does better each
+  step, and shuffled blocks reach the actual holdout R² in 0% (Run 2) and
+  2.5% (Run 3) of 200 draws. So, once overfitting is controlled, the
+  dictionary and LLM blocks carry some holdout signal relative to ridge's
+  own baseline. But ridge Run 3 (0.037) only ties OLS Run 1 (0.034).
+- **Lasso** keeps no variable in any run, so it forecasts the training mean.
+- **Reading:** the pre-specified answer (OLS, §5) stays **not supported**.
+  The ridge result is a lead, not a finding: the placebo was added after
+  the first ridge numbers were seen, the holdout is 2 weeks (already seen
+  in runs 12–24), and there is one split.
