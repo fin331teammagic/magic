@@ -1,6 +1,6 @@
 # Project status
 
-## Current status (2026-11-23)
+## Current status (2026-11-30)
 
 - **Question:** do dictionary text measures (Run 2) and LLM-scored variables
   (Run 3) explain and predict CAR[0,1] beyond five fundamentals (Run 1)?
@@ -25,6 +25,13 @@
   - Both are leads for a later quarter, not results
     (`outputs/exploratory_llm_questions/v3.0_three_models/SUMMARY.md`).
   - The pre-specified answer is unchanged.
+- **Estimators (Amendment 7, run 25):** OLS was the only estimator until
+  2026-11-30. Ridge (the §6 robustness check) gives holdout R² 0.000 → 0.022
+  → 0.037, beating shuffled blocks (placebo 0.000 and 0.025), but Run 3 only
+  ties OLS Run 1 (0.034). Lasso keeps no variable. The answer stays **not
+  supported**; ridge is a lead (`outputs/penalized_runs.csv`).
+- **Presentation:** the app opens on a clean presentation page
+  (`dashboard/presentation.py`); the full dashboard is its second page.
 
 Everything below is the project history before 2026-11-19, kept for the
 record. Where it differs from the summary above, the summary and
