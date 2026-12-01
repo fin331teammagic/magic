@@ -60,6 +60,9 @@ table.reg tr.first-stat td {border-top: 1px solid currentColor !important; paddi
 table.reg tr.last td {border-bottom: 2px solid currentColor !important; padding-bottom: .4rem;}
 table.reg td.sig {font-weight: 700;}
 .reg-wrap {overflow-x: auto;}
+.pres-howto {border-left: 3px solid #2a78d6; padding: .35rem 0 .35rem .8rem; margin: .8rem 0; font-size: .95rem;
+  line-height: 1.5;}
+.pres-step-n {font-size: 1.6rem; font-weight: 700; color: #2a78d6; line-height: 1;}
 .reg-note {font-size: .8rem; opacity: .65; text-align: center; margin-top: .4rem;}
 </style>
 """
@@ -167,6 +170,22 @@ def lead_frame(model: str) -> pd.DataFrame | None:
     return frame
 
 
+STEPS = [
+    ("Collect the calls", "499 earnings announcements by S&amp;P 500 companies in summer 2026, with the call "
+     "transcripts from Capital IQ."),
+    ("Measure the reaction", "How much each stock moved beyond its normal expected return (given the market and "
+     "other risk factors) on the call day and the next day: CAR[0,1]."),
+    ("Turn each call into numbers", "Three ways: the company's fundamentals, words counted with a finance "
+     "dictionary, and an AI (Gemma 4) answering five questions about the call."),
+    ("Test on calls the model has not seen", "Fit on the earliest 60% of calls, then predict the latest 40%. "
+     "The rules were written down first."),
+]
+
+
+def how_to_read(text: str):
+    st.markdown(f'<div class="pres-howto"><b>How to read this:</b> {text}</div>', unsafe_allow_html=True)
+
+
 def kicker(number: int, text: str):
     st.markdown(f'<div class="pres-kicker">{number} · {html.escape(text)}</div>', unsafe_allow_html=True)
 
@@ -181,6 +200,12 @@ def render():
                 "S&amp;P 500 earnings calls from calendar Q2 2026. Outcome: <b>CAR[0,1]</b>, the stock's "
                 "abnormal return (Fama–French 5 factors) on the call day and the next trading day.</div>",
                 unsafe_allow_html=True)
+
+    st.markdown("#### What we did")
+    steps = st.columns(4)
+    for i, (column, (title, text)) in enumerate(zip(steps, STEPS), start=1):
+        with column.container(border=True):
+            st.markdown(f'<div class="pres-step-n">{i}</div><b>{title}</b><br>{text}', unsafe_allow_html=True)
 
     # 1 ------------------------------------------------------------------
     kicker(1, "Design")
@@ -211,6 +236,11 @@ def render():
                     "percentage points, for a one-SD increase. Standard errors clustered by announcement day "
                     "(day 0) in parentheses. * p &lt; 0.10, ** p &lt; 0.05, *** p &lt; 0.01.</div>",
                     unsafe_allow_html=True)
+        how_to_read("each column is one model, adding a group of variables. Each number is how many percentage "
+                    "points the stock's two-day reaction changes when that variable rises by a typical amount "
+                    "(+ up, − down). Stars mean the effect is unlikely to be luck. <b>R²</b> is how much of the "
+                    "reaction the model explains on the calls it was fit on; <b>holdout R²</b> is the same on "
+                    "the 113 later calls it never saw, where 0 means no better than guessing the average.")
         five, ten = significant_in_full_model(coefs, 0.05), significant_in_full_model(coefs, 0.10)
         st.markdown("**Significant in the full model (3):** at 5%, " + "; ".join(five) + ". Also at 10%: "
                     + "; ".join(x for x in ten if x not in five) + ".")
@@ -224,6 +254,9 @@ def render():
         table.index = ["(1) Fundamentals", "(2) + Dictionary", "(3) + LLM"]
         left, right = st.columns([1, 1], gap="large")
         with left:
+            how_to_read("<b>OLS</b> is the standard regression. <b>Ridge</b> shrinks every coefficient toward "
+                        "zero so the model can't memorize noise. <b>Lasso</b> shrinks harder and drops variables "
+                        "that don't help. Higher is better; 0 means no better than guessing the average.")
             st.markdown("**Holdout R² on the 113 later calls, by estimator**")
             st.dataframe(table.style.format("{:.3f}"), width="stretch")
             st.caption("Penalties chosen by time-ordered cross-validation inside the training set. Ridge is our "
@@ -258,6 +291,9 @@ def render():
         "Qwen3.5-27B. Because this came *after* seeing results, we set a strict rule first: a question is a "
         "**lead** only if it improves holdout predictions, survives the multiple-testing adjustment, beats "
         "shuffled scores, and does all of that with the same sign in **at least 2 of the 3 models**.")
+    how_to_read("each bar is the average two-day stock reaction for calls where the AI saw no, one, or two or "
+                "more analysts openly challenge management. The thin line shows the uncertainty. The same "
+                "question is scored by two different AI models.")
     a, b = st.columns(2, gap="large")
     for column, model in zip((a, b), LEAD_MODELS):
         frame = lead_frame(model)
