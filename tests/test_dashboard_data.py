@@ -319,12 +319,12 @@ class StatusRuleTests(unittest.TestCase):
 class AppSmokeTests(unittest.TestCase):
     """Render the whole app headlessly with fixtures off and on."""
 
-    def _run(self, fixtures_on):
+    def _run(self, fixtures_on, page="project_dashboard.py"):
         try:
             from streamlit.testing.v1 import AppTest
         except ImportError:  # pragma: no cover
             self.skipTest("streamlit not installed")
-        app = AppTest.from_file(str(ROOT / "dashboard" / "pead_app.py"), default_timeout=60)
+        app = AppTest.from_file(str(ROOT / "dashboard" / page), default_timeout=60)
         app.run()
         if fixtures_on:
             app.toggle(key="use_fixtures").set_value(True).run()
@@ -337,12 +337,17 @@ class AppSmokeTests(unittest.TestCase):
         app = self._run(False)
         self.assertTrue(any("Answer (pre-specified test)" in i.value for i in app.info))
         self.assertTrue(any("Exploratory, not pre-specified" in w.value for w in app.warning))
-        self.assertEqual(app.tabs[0].label, "Presentation")
-        self.assertTrue(any("Takeaway" in s.value for s in app.success))
+        self.assertEqual(app.tabs[0].label, "Overview")
         self.assertFalse(any("SYNTHETIC" in e.value for e in app.error), [e.value[:80] for e in app.error])
         # The pilot banner shows only while the real cohort file is absent.
         has_cohort = (ROOT / "outputs" / "q2_2026_cohort.csv").exists()
         self.assertEqual(any("PILOT DATA" in w.value for w in app.warning), not has_cohort)
+
+    def test_entry_point_opens_on_the_presentation(self):
+        # pead_app.py is a two-page router; its default page is the presentation.
+        app = self._run(False, page="pead_app.py")
+        self.assertTrue(any("Takeaway" in s.value for s in app.success))
+        self.assertTrue(any("not supported" in e.value for e in app.error))
 
     def test_app_runs_with_fixtures_and_real_files_still_win(self):
         app = self._run(True)
